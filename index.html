@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Отдел</title>
 
-<!-- ПОДКЛЮЧЕНИЕ PWA (Манифест и иконки) -->
+<!-- ПОДКЛЮЧЕНИЕ PWA -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 
@@ -50,7 +50,7 @@
   .hub-header {
     background: linear-gradient(135deg, #1c2430, #2a3442);
     border-radius: 14px; padding: 14px; margin-bottom: 12px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--border); position: relative; overflow: hidden;
   }
   .hub-header .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
   .hub-header .day { font-size: 18px; font-weight: 700; }
@@ -60,6 +60,8 @@
   
   .progress { height: 6px; background: #1a2028; border-radius: 3px; overflow: hidden; margin: 12px 0; }
   .progress-bar { height: 100%; background: linear-gradient(90deg, #3d6a54, #a8e6a1); transition: width 0.3s; }
+
+  .logo-svg { width: 60px; height: 60px; margin: 0 auto 10px auto; display: block; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3)); }
 
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
   .stat { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
@@ -251,7 +253,7 @@ const PARTNER_NOTIFS = {
   high: ['Люблю тебя', 'Спасибо за вчера', 'Ты лучший']
 };
 
-const SAVE_KEY = 'otdel_final_v1';
+const SAVE_KEY = 'otdel_final_v2';
 const state = {
   day: 1, money: 12000, energy: 100, maxEnergy: 100, hunger: 80, stress: 20, relationship: 50,
   rank: 0, shiftsDone: 0, totalScore: 0, partnerName: 'Аня', apartmentLevel: 1,
@@ -287,6 +289,7 @@ function el(tag, props, ...children) {
     else if (k === 'style') e.style.cssText = v;
     else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'disabled') { if (v !== false) e.setAttribute('disabled', ''); }
+    else if (k === 'innerHTML') e.innerHTML = v;
     else e.setAttribute(k, v);
   }
   for (const c of children) { if (c == null || c === false) continue; e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
@@ -340,7 +343,7 @@ function generateCase(day) {
 
 function generateDailyCalls() {
   const calls = [];
-  const count = randInt(0, 4); // от 0 до 4 вызовов в день
+  const count = randInt(0, 4);
   for (let i = 0; i < count; i++) calls.push(generateCase(state.day + i * 0.01));
   state.pendingCalls = calls;
 }
@@ -382,6 +385,18 @@ function screenHub() {
   const isMax = state.rank >= RANKS.length - 1;
 
   app.appendChild(el('div', { class: 'hub-header' },
+    // ВСТАВЛЕННЫЙ ЛОГОТИП (рисуется кодом)
+    el('div', { class: 'logo-svg', innerHTML: `
+      <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+        <rect width="512" height="512" rx="100" fill="#0a0e14"/>
+        <rect x="64" y="64" width="384" height="384" rx="60" fill="#131a24" stroke="#f5c95c" stroke-width="8"/>
+        <path d="M256 110 L340 150 L340 260 C340 330 256 390 256 390 C256 390 172 330 172 260 L172 150 Z" fill="#2d4a3e" stroke="#6dd49c" stroke-width="6"/>
+        <circle cx="256" cy="230" r="40" fill="#f5c95c"/>
+        <path d="M256 270 L256 330" stroke="#f5c95c" stroke-width="12" stroke-linecap="round"/>
+        <path d="M226 290 L286 290" stroke="#f5c95c" stroke-width="12" stroke-linecap="round"/>
+        <polygon points="256,130 265,155 290,155 270,170 278,195 256,180 234,195 242,170 222,155 247,155" fill="#f5c95c"/>
+      </svg>
+    `}),
     el('div', { class: 'top' }, el('div', { class: 'day' }, `🏠 Дом · День ${state.day}`), el('div', { class: 'money' }, `${state.money.toLocaleString('ru')} ₽`)),
     el('div', { class: 'rank-line' }, 'Звание: ', el('span', { class: 'rank' }, RANKS[state.rank]), isMax ? '' : ` · до повышения ${shiftsToPromo} смен`),
     el('div', { class: 'progress' }, el('div', { class: 'progress-bar', style: `width:${rankProgress}%` }))
@@ -702,9 +717,52 @@ function screenStats() {
       el('div', { class: 'result-row' }, el('span', {}, 'Раскрываемость'), el('span', { style: `color:${rate > 60 ? 'var(--green)' : 'var(--red)'}; font-weight:700' }, `${rate}%`)),
       el('div', { class: 'result-row' }, el('span', {}, 'Всего очков'), el('span', { style: 'font-weight:700' }, String(state.totalScore)))
     ),
+    el('button', { class: 'btn secondary', onclick: generateIconsInGame }, '⬇️ Скачать иконки (PNG)'),
     el('button', { class: 'btn secondary', onclick: resetGame }, '🔄 Сбросить прогресс'),
     el('button', { class: 'btn secondary', onclick: screenHub }, '← Назад')
   ));
+}
+
+// ФУНКЦИЯ ГЕНЕРАЦИИ ИКОНОК ПРЯМО ИЗ ИГРЫ
+function generateIconsInGame() {
+  toast('Генерация иконок...');
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  
+  // Рисуем логотип на canvas
+  ctx.fillStyle = '#0a0e14'; ctx.fillRect(0, 0, 512, 512);
+  ctx.fillStyle = '#131a24'; ctx.strokeStyle = '#f5c95c'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(124, 64); ctx.lineTo(388, 64); ctx.quadraticCurveTo(448, 64, 448, 124); ctx.lineTo(448, 388); ctx.quadraticCurveTo(448, 448, 388, 448); ctx.lineTo(124, 448); ctx.quadraticCurveTo(64, 448, 64, 388); ctx.lineTo(64, 124); ctx.quadraticCurveTo(64, 64, 124, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
+  
+  ctx.beginPath(); ctx.moveTo(256, 110); ctx.lineTo(340, 150); ctx.lineTo(340, 260); ctx.quadraticCurveTo(340, 350, 256, 390); ctx.quadraticCurveTo(172, 350, 172, 260); ctx.lineTo(172, 150); ctx.closePath(); ctx.fillStyle = '#2d4a3e'; ctx.fill(); ctx.strokeStyle = '#6dd49c'; ctx.lineWidth = 6; ctx.stroke();
+  
+  ctx.fillStyle = '#f5c95c'; ctx.beginPath(); ctx.arc(256, 230, 40, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(248, 270, 16, 60); ctx.fillRect(220, 295, 72, 16);
+  
+  // Звезда
+  ctx.beginPath(); let rot = Math.PI / 2 * 3; let x, y; let step = Math.PI / 5;
+  ctx.moveTo(256, 160 - 25);
+  for (let i = 0; i < 5; i++) {
+    x = 256 + Math.cos(rot) * 25; y = 160 + Math.sin(rot) * 25; ctx.lineTo(x, y); rot += step;
+    x = 256 + Math.cos(rot) * 12; y = 160 + Math.sin(rot) * 12; ctx.lineTo(x, y); rot += step;
+  }
+  ctx.lineTo(256, 160 - 25); ctx.closePath(); ctx.fill();
+
+  // Сохраняем 512
+  let link = document.createElement('a');
+  link.download = 'icon-512.png'; link.href = canvas.toDataURL('image/png'); link.click();
+  
+  // Сохраняем 192
+  setTimeout(() => {
+    const canvas192 = document.createElement('canvas');
+    canvas192.width = 192; canvas192.height = 192;
+    const ctx192 = canvas192.getContext('2d');
+    ctx192.drawImage(canvas, 0, 0, 192, 192);
+    let link2 = document.createElement('a');
+    link2.download = 'icon-192.png'; link2.href = canvas192.toDataURL('image/png'); link2.click();
+    toast('Иконки сохранены в загрузки!');
+  }, 500);
 }
 
 // ЗАПУСК
@@ -712,7 +770,7 @@ load();
 screenHub();
 </script>
 
-<!-- ПОДКЛЮЧЕНИЕ SERVICE WORKER (Для работы без интернета) -->
+<!-- ПОДКЛЮЧЕНИЕ SERVICE WORKER -->
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -723,4 +781,4 @@ screenHub();
   }
 </script>
 </body>
-</html>
+  </html>
